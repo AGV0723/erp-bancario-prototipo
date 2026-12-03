@@ -1,0 +1,8 @@
+# Ejecución local con contenedores: docker compose up --build
+services:
+  core-banking:
+    build: .
+    ports: ["8000:8000"]
+    volumes: ["erp-datos:/data"]
+volumes:
+  erp-datos:

@@ -1,0 +1,63 @@
+# Despliegue de referencia en Amazon EKS (capa 4 del informe).
+# En producción la imagen viene de Amazon ECR y la persistencia de Aurora PostgreSQL.
+apiVersion: v1
+kind: Namespace
+metadata: { name: erp-bancario }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: core-banking, namespace: erp-bancario, labels: { app: core-banking } }
+spec:
+  replicas: 2                       # una réplica por zona de disponibilidad
+  selector: { matchLabels: { app: core-banking } }
+  template:
+    metadata: { labels: { app: core-banking } }
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: { matchLabels: { app: core-banking } }
+      containers:
+        - name: core-banking
+          image: <cuenta>.dkr.ecr.<region>.amazonaws.com/erp-bancario/core-banking:1.0.0
+          ports: [{ containerPort: 8000 }]
+          env: [{ name: ERP_DB, value: /data/erp_bancario.db }]
+          readinessProbe: { httpGet: { path: /salud, port: 8000 }, periodSeconds: 10 }
+          livenessProbe: { httpGet: { path: /salud, port: 8000 }, periodSeconds: 20 }
+          resources:
+            requests: { cpu: 250m, memory: 256Mi }
+            limits: { cpu: "1", memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: core-banking, namespace: erp-bancario }
+spec:
+  selector: { app: core-banking }
+  ports: [{ port: 80, targetPort: 8000 }]
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress                       # el AWS Load Balancer Controller crea el Application Load Balancer
+metadata:
+  name: core-banking
+  namespace: erp-bancario
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internal
+    alb.ingress.kubernetes.io/target-type: ip
+spec:
+  ingressClassName: alb
+  rules:
+    - http:
+        paths:
+          - { path: /, pathType: Prefix, backend: { service: { name: core-banking, port: { number: 80 } } } }
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata: { name: core-banking, namespace: erp-bancario }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: core-banking }
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource: { name: cpu, target: { type: Utilization, averageUtilization: 70 } }

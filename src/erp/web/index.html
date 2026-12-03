@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERP Bancario Integral Cloud · Prototipo</title>
+<!-- Canal web (adaptador de entrada). Consume la API REST del Core Banking con fetch(). -->
+<style>
+  :root { --ink:#16213e; --muted:#5b6475; --line:#d9dee7; --bg:#f5f7fa; --acc:#0b6bcb; --ok:#127a3f; --err:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--ink); color:#fff; padding:14px 24px; display:flex; align-items:center; gap:24px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; font-weight:600; }
+  header small { color:#b9c3d6; }
+  header label { margin-left:auto; font-size:14px; }
+  select, input, button { font: inherit; padding:7px 10px; border:1px solid var(--line); border-radius:6px; }
+  button { background:var(--acc); color:#fff; border:none; cursor:pointer; }
+  button.sec { background:#fff; color:var(--acc); border:1px solid var(--acc); }
+  nav { display:flex; gap:4px; padding:0 24px; background:#fff; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  nav button { background:none; color:var(--muted); border-radius:0; border-bottom:3px solid transparent; padding:12px 14px; }
+  nav button.on { color:var(--ink); border-bottom-color:var(--acc); font-weight:600; }
+  main { padding:20px 24px; max-width:1200px; margin:0 auto; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; }
+  .kpi { font-size:26px; font-weight:700; margin-top:6px; }
+  .lbl { color:var(--muted); font-size:13px; }
+  h2 { font-size:17px; margin:22px 0 10px; }
+  table { width:100%; border-collapse:collapse; background:#fff; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { background:#eef2f7; font-weight:600; }
+  td.n { text-align:right; font-variant-numeric: tabular-nums; }
+  form { display:flex; flex-wrap:wrap; gap:8px; align-items:end; }
+  form label { display:flex; flex-direction:column; font-size:12px; color:var(--muted); gap:3px; }
+  #msg { position:fixed; right:20px; bottom:20px; max-width:440px; padding:12px 16px; border-radius:8px; color:#fff; display:none; }
+  .hidden { display:none; }
+  .bar { height:10px; background:var(--acc); border-radius:4px; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>ERP Bancario Integral Cloud</h1><small>Prototipo · Core Banking + 9 dominios · Clean Architecture</small></div>
+  <label>Operando como
+    <select id="usuario">
+      <option value="asesor">asesor · Asesor comercial</option>
+      <option value="cajero">cajero · Cajero / Operador</option>
+      <option value="analista">analista · Analista de crédito</option>
+      <option value="gerente">gerente · Gerente de oficina</option>
+      <option value="dirfin">dirfin · Director financiero</option>
+      <option value="riesgos">riesgos · Oficial de riesgos</option>
+      <option value="seguridad">seguridad · Oficial de seguridad</option>
+      <option value="auditor">auditor · Auditor interno</option>
+      <option value="admin" selected>admin · Administrador de TI</option>
+      <option value="app_movil">app_movil · Canal digital</option>
+    </select>
+  </label>
+</header>
+<nav id="tabs"></nav>
+<main>
+  <section data-tab="Tablero BI">
+    <div class="grid" id="kpis"></div>
+    <h2>Transacciones por canal</h2><div class="card" id="canales"></div>
+    <h2>Alertas de riesgo</h2><div id="alertas"></div>
+  </section>
+
+  <section data-tab="Clientes">
+    <div class="card"><form id="fCliente">
+      <label>Tipo<select name="tipo_cliente"><option>PERSONA</option><option>EMPRESA</option></select></label>
+      <label>Documento<input name="numero_documento" required placeholder="1045678901"></label>
+      <label>Nombres / Razón social<input name="nombre" required></label>
+      <label>Apellidos<input name="apellidos"></label>
+      <label>Ciudad<select name="ciudad"><option>Barranquilla</option><option>Bogotá</option><option>Medellín</option><option>Cali</option><option>Cartagena</option></select></label>
+      <label>Ingresos<input name="ingresos" type="number" value="4000000"></label>
+      <button>UC-001 Vincular cliente</button>
+    </form></div>
+    <h2>Clientes</h2><div id="tClientes"></div>
+    <h2>Posición del cliente (UC-005)</h2>
+    <div class="card"><form id="fPos"><label>ID cliente<input name="id" type="number" value="1"></label><button>Consultar</button></form></div>
+    <div id="tPos"></div>
+  </section>
+
+  <section data-tab="Captación y operaciones">
+    <div class="grid">
+      <div class="card"><b>UC-002 Abrir cuenta de ahorro</b><form id="fAhorro">
+        <label>ID cliente<input name="id_cliente" type="number" value="1"></label>
+        <label>Depósito inicial<input name="deposito_inicial" type="number" value="100000"></label><button>Abrir</button></form></div>
+      <div class="card"><b>UC-003 Abrir cuenta corriente</b><form id="fCorriente">
+        <label>ID cliente<input name="id_cliente" type="number" value="2"></label>
+        <label>Cupo sobregiro<input name="cupo_sobregiro" type="number" value="5000000"></label><button>Abrir</button></form></div>
+      <div class="card"><b>UC-004 Constituir CDT</b><form id="fCdt">
+        <label>ID cliente<input name="id_cliente" type="number" value="1"></label>
+        <label>Cuenta ahorro origen<input name="id_cuenta_origen" type="number" value="1"></label>
+        <label>Monto<input name="monto" type="number" value="1000000"></label>
+        <label>Tasa E.A. %<input name="tasa_ea" type="number" step="0.1" value="10.5"></label>
+        <label>Plazo días<input name="plazo_dias" type="number" value="90"></label><button>Constituir</button></form></div>
+      <div class="card"><b>UC-010 Depósito / retiro</b><form id="fMov">
+        <label>Cuenta<select name="tipo_cuenta"><option>AHORRO</option><option>CORRIENTE</option></select></label>
+        <label>ID cuenta<input name="id_cuenta" type="number" value="1"></label>
+        <label>Monto<input name="monto" type="number" value="250000"></label>
+        <label>Operación<select name="op"><option value="deposito">Depósito</option><option value="retiro">Retiro</option></select></label>
+        <button>Aplicar</button></form></div>
+      <div class="card"><b>UC-010 Transferencia</b><form id="fTrans">
+        <label>Origen<select name="tipo_origen"><option>AHORRO</option><option>CORRIENTE</option></select></label>
+        <label>ID<input name="id_origen" type="number" value="1"></label>
+        <label>Destino<select name="tipo_destino"><option>CORRIENTE</option><option>AHORRO</option></select></label>
+        <label>ID<input name="id_destino" type="number" value="1"></label>
+        <label>Monto<input name="monto" type="number" value="50000"></label><button>Transferir</button></form></div>
+    </div>
+  </section>
+
+  <section data-tab="Créditos">
+    <div class="grid">
+      <div class="card"><b>UC-006 Solicitar crédito</b><form id="fSol">
+        <label>ID cliente<input name="id_cliente" type="number" value="1"></label>
+        <label>Tipo<select name="tipo_credito"><option>LIBRE_INVERSION</option><option>VEHICULAR</option><option>EDUCATIVO</option><option>HIPOTECARIO</option></select></label>
+        <label>Monto<input name="monto" type="number" value="8000000"></label>
+        <label>Plazo meses<input name="plazo_meses" type="number" value="24"></label><button>Solicitar</button></form></div>
+      <div class="card"><b>UC-007 / UC-008 / UC-009</b><form id="fCred">
+        <label>ID crédito<input name="id" type="number" value="1"></label>
+        <label>Cuenta ahorro<input name="cuenta" type="number" value="1"></label>
+        <label>Acción<select name="acc"><option value="evaluacion">Evaluar y aprobar</option><option value="desembolso">Desembolsar</option><option value="pago-cuota">Pagar cuota</option><option value="plan">Ver plan</option></select></label>
+        <button>Ejecutar</button></form></div>
+    </div>
+    <h2>Créditos</h2><div id="tCreditos"></div>
+    <h2>Plan de amortización</h2><div id="tPlan"></div>
+  </section>
+
+  <section data-tab="Contabilidad">
+    <h2>UC-012 Balance de prueba</h2><div id="tBalance"></div>
+    <h2>Libro diario</h2><div id="tLibro"></div>
+  </section>
+
+  <section data-tab="Auditoría y eventos">
+    <h2>UC-019 Registro de auditoría</h2><div id="tAudit"></div>
+    <h2>Eventos transaccionales (simulación de Amazon MSK)</h2><div id="tEventos"></div>
+  </section>
+</main>
+<div id="msg"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+const fmt = (v) => typeof v === "number" ? v.toLocaleString("es-CO", {maximumFractionDigits: 2}) : (v ?? "");
+
+/** Llama a la API enviando el usuario que opera en la cabecera X-Usuario. */
+async function api(ruta, metodo = "GET", cuerpo) {
+  const r = await fetch(ruta, { method: metodo, headers: { "Content-Type": "application/json", "X-Usuario": $("#usuario").value },
+                                body: cuerpo ? JSON.stringify(cuerpo) : undefined });
+  const datos = await r.json();
+  if (!r.ok) throw new Error(datos.detalle || JSON.stringify(datos));
+  return datos;
+}
+
+function aviso(texto, ok = true) {
+  const m = $("#msg"); m.textContent = texto; m.style.background = ok ? "var(--ok)" : "var(--err)";
+  m.style.display = "block"; clearTimeout(m._t); m._t = setTimeout(() => m.style.display = "none", 5000);
+}
+
+/** Pinta una tabla a partir de una lista de objetos y las columnas indicadas. */
+function tabla(destino, filas, columnas) {
+  if (!filas.length) { $(destino).innerHTML = '<div class="card lbl">Sin datos.</div>'; return; }
+  const th = columnas.map(c => `<th>${c[1]}</th>`).join("");
+  const tr = filas.map(f => "<tr>" + columnas.map(c => { const v = c[2] ? c[2](f) : f[c[0]];
+    return `<td class="${typeof v === "number" ? "n" : ""}">${fmt(v)}</td>`; }).join("") + "</tr>").join("");
+  $(destino).innerHTML = `<table><thead><tr>${th}</tr></thead><tbody>${tr}</tbody></table>`;
+}
+
+async function seguro(fn) { try { await fn(); } catch (e) { aviso(e.message, false); } }
+
+// ---------------------------------------------------------------- vistas
+const vistas = {
+  "Tablero BI": () => seguro(async () => {
+    const t = await api("/bi/tablero");
+    $("#kpis").innerHTML = [["Clientes", t.clientes], ["Captaciones", "$ " + fmt(t.total_captaciones)],
+      ["Cartera desembolsada", "$ " + fmt(t.total_cartera)], ["Transacciones", t.transacciones],
+      ["Eventos publicados", t.eventos_publicados]]
+      .map(([l, v]) => `<div class="card"><div class="lbl">${l}</div><div class="kpi">${v}</div></div>`).join("");
+    const max = Math.max(1, ...Object.values(t.transacciones_por_canal));
+    $("#canales").innerHTML = Object.entries(t.transacciones_por_canal).map(([c, n]) =>
+      `<div style="display:flex;gap:10px;align-items:center;margin:6px 0"><span style="width:110px">${c}</span>
+       <div class="bar" style="width:${n / max * 60}%"></div><span>${n}</span></div>`).join("");
+    const r = await api("/eventos");
+    tabla("#alertas", r.filter(e => e.topico === "riesgos.alertas"), [["fecha", "Fecha"], ["motivo", "Motivo"], ["monto", "Monto"], ["documento", "Documento"]]);
+  }),
+  "Clientes": () => seguro(async () => {
+    const c = await api("/clientes");
+    tabla("#tClientes", c, [["", "ID", f => f.cliente.id_cliente], ["", "Tipo", f => f.cliente.tipo_cliente],
+      ["", "Documento", f => f.cliente.numero_documento],
+      ["", "Nombre", f => f.detalle ? (f.detalle.razon_social || `${f.detalle.nombres} ${f.detalle.apellidos}`) : ""],
+      ["", "Ciudad", f => f.cliente.ciudad], ["", "KYC", f => f.cliente.estado_kyc], ["", "Riesgo", f => f.cliente.nivel_riesgo]]);
+  }),
+  "Captación y operaciones": () => {},
+  "Créditos": () => seguro(async () => {
+    tabla("#tCreditos", await api("/creditos"), [["id_credito", "ID"], ["numero_credito", "Número"], ["id_cliente", "Cliente"],
+      ["tipo_credito", "Tipo"], ["monto_solicitado", "Solicitado"], ["monto_aprobado", "Aprobado"],
+      ["tasa_interes", "Tasa E.A. %"], ["calificacion_riesgo", "Calif."], ["estado", "Estado"]]);
+  }),
+  "Contabilidad": () => seguro(async () => {
+    const b = await api("/contabilidad/balance-prueba");
+    const filas = Object.entries(b.cuentas).map(([cta, v]) => ({cta, ...v}));
+    filas.push({cta: b.cuadrado ? "TOTAL (cuadrado)" : "TOTAL (DESCUADRADO)", debitos: b.total_debitos, creditos: b.total_creditos});
+    tabla("#tBalance", filas, [["cta", "Cuenta"], ["debitos", "Débitos"], ["creditos", "Créditos"]]);
+    tabla("#tLibro", (await api("/contabilidad/libro-diario")).reverse(), [["id_asiento", "Asiento"], ["id_transaccion", "Transacción"],
+      ["cuenta_contable", "Cuenta"], ["tipo_movimiento", "Mov."], ["valor", "Valor"], ["descripcion", "Descripción"]]);
+  }),
+  "Auditoría y eventos": () => seguro(async () => {
+    tabla("#tAudit", await api("/auditoria?limite=60"), [["id_registro", "#"], ["fecha_hora", "Fecha"], ["id_usuario", "Usuario"],
+      ["accion", "Acción"], ["entidad_afectada", "Entidad"], ["id_entidad", "ID"], ["resultado", "Resultado"]]);
+    tabla("#tEventos", (await api("/eventos")).reverse(), [["offset", "Offset"], ["topico", "Tópico"], ["fecha", "Fecha"],
+      ["", "Evento", e => e.tipo || e.motivo], ["monto", "Monto"]]);
+  }),
+};
+
+// pestañas
+const secciones = [...document.querySelectorAll("main > section")];
+function abrir(nombre) {
+  secciones.forEach(s => s.classList.toggle("hidden", s.dataset.tab !== nombre));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.textContent === nombre));
+  vistas[nombre]();
+}
+secciones.forEach(s => { const b = document.createElement("button"); b.textContent = s.dataset.tab; b.onclick = () => abrir(s.dataset.tab); $("#tabs").append(b); });
+$("#usuario").onchange = () => abrir(document.querySelector("nav button.on").textContent);
+
+// ---------------------------------------------------------------- formularios
+const datos = (f) => Object.fromEntries(new FormData(f));
+const num = (o, ...k) => { k.forEach(x => o[x] = Number(o[x])); return o; };
+function al(form, fn) { $(form).onsubmit = (e) => { e.preventDefault(); seguro(() => fn(datos(e.target))); }; }
+
+al("#fCliente", async (d) => {
+  const c = d.tipo_cliente === "PERSONA" ? {nombres: d.nombre, apellidos: d.apellidos || "-"} : {razon_social: d.nombre, representante_legal: d.apellidos || "-"};
+  const r = await api("/clientes", "POST", {tipo_cliente: d.tipo_cliente, numero_documento: d.numero_documento, ciudad: d.ciudad, ingresos: Number(d.ingresos), ...c});
+  aviso(`Cliente ${r.id_cliente} vinculado · KYC ${r.estado_kyc}`); vistas["Clientes"]();
+});
+al("#fPos", async (d) => {
+  const p = await api(`/clientes/${d.id}/posicion`);
+  const prod = [...p.cuentas_ahorro.map(c => ({p: "Ahorro " + c.numero_cuenta, s: c.saldo, e: c.estado})),
+    ...p.cuentas_corrientes.map(c => ({p: "Corriente " + c.numero_cuenta, s: c.saldo, e: c.estado})),
+    ...p.cdts.map(c => ({p: "CDT " + c.cdt.numero_titulo, s: c.cdt.monto, e: `vence ${c.cdt.fecha_vencimiento} · interés ${fmt(c.intereses_al_vencimiento)}`})),
+    ...p.creditos.map(c => ({p: "Crédito " + c.numero_credito, s: c.monto_aprobado ?? c.monto_solicitado, e: c.estado}))];
+  tabla("#tPos", prod, [["p", "Producto"], ["s", "Saldo / monto"], ["e", "Estado"]]);
+});
+al("#fAhorro", async (d) => { const r = await api("/cuentas/ahorro", "POST", num(d, "id_cliente", "deposito_inicial")); aviso(`Cuenta ${r.numero_cuenta} (ID ${r.id_cuenta}) · saldo ${fmt(r.saldo)}`); });
+al("#fCorriente", async (d) => { const r = await api("/cuentas/corriente", "POST", num(d, "id_cliente", "cupo_sobregiro")); aviso(`Cuenta ${r.numero_cuenta} (ID ${r.id_cuenta}) abierta`); });
+al("#fCdt", async (d) => { const r = await api("/cdts", "POST", num(d, "id_cliente", "id_cuenta_origen", "monto", "tasa_ea", "plazo_dias")); aviso(`CDT ${r.numero_titulo} vence ${r.fecha_vencimiento}`); });
+al("#fMov", async (d) => { const r = await api(`/operaciones/${d.op}`, "POST", {tipo_cuenta: d.tipo_cuenta, id_cuenta: Number(d.id_cuenta), monto: Number(d.monto)}); aviso(`Transacción ${r.transaccion.id_transaccion} · nuevo saldo ${fmt(r.saldo_actual)}`); });
+al("#fTrans", async (d) => { const r = await api("/operaciones/transferencia", "POST", num(d, "id_origen", "id_destino", "monto")); aviso(`Transferencia ${r.transaccion.id_transaccion} aplicada`); });
+al("#fSol", async (d) => { const r = await api("/creditos", "POST", num(d, "id_cliente", "monto", "plazo_meses")); aviso(`Crédito ${r.numero_credito} radicado (ID ${r.id_credito})`); vistas["Créditos"](); });
+al("#fCred", async (d) => {
+  let r;
+  if (d.acc === "plan") r = await api(`/creditos/${d.id}/plan`);
+  else if (d.acc === "evaluacion") { r = await api(`/creditos/${d.id}/evaluacion`, "POST"); aviso(`${r.decision} · buró ${r.puntaje_buro} · calificación ${r.calificacion}`); }
+  else { r = await api(`/creditos/${d.id}/${d.acc}`, "POST", {id_cuenta_ahorro: Number(d.cuenta)}); aviso(d.acc === "desembolso" ? "Crédito desembolsado y plan generado" : `Cuota ${r.cuota.numero_cuota} pagada`); }
+  const plan = r.plan || (d.acc === "plan" ? r : null);
+  if (plan) tabla("#tPlan", plan.cuotas, [["numero_cuota", "#"], ["fecha_vencimiento", "Vence"], ["capital", "Capital"], ["interes", "Interés"], ["valor_total", "Cuota"], ["saldo_pendiente", "Saldo"], ["estado", "Estado"]]);
+  vistas["Créditos"]();
+});
+
+abrir("Tablero BI");
+</script>
+</body>
+</html>
